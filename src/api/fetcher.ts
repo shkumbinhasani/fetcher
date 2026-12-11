@@ -56,10 +56,10 @@ async function request<TResponse extends StandardSchemaV1 | undefined>(
 ): Promise<InferResponse<TResponse>> {
   try {
     // Extract our custom properties
-    const { schema, errors, ...requestInit } = init || {};
+    const { schema, errors, fetch: send = globalThis.fetch, ...requestInit } = init || {};
     
     // Make request
-    const response = await fetch(input, requestInit);
+    const response = await send(input, requestInit);
     
     // Handle errors
     if (!response.ok) {

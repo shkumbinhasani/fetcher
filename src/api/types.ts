@@ -6,6 +6,7 @@ export interface FetcherRequestInit<TResponse extends StandardSchemaV1 | undefin
   timeout?: number;
   schema?: TResponse;
   errors?: ApiErrorStatic<any>[];
+  fetch?: typeof fetch;
 }
 
 export type InferResponse<T extends StandardSchemaV1 | undefined> = 

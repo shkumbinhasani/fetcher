@@ -62,6 +62,27 @@ All standard `fetch()` options are supported:
 - `timeout?: number` - Optional deadline in milliseconds. See [Request Timeout](#request-timeout).
 - `schema?: TResponse` - Response validation schema
 - `errors?: ApiErrorStatic<any>[]` - Custom error classes for error handling
+- `fetch?: typeof fetch` - Fetch implementation to send the request with. Defaults to the global `fetch`.
+
+This example retries a GET once after a 401. It keeps the original request options and headers, including those supplied through a `Request` object.
+
+```typescript
+async function authFetch(input: RequestInfo | URL, init?: RequestInit) {
+  const request = new Request(input, init);
+  const response = await fetch(request);
+  if (response.status !== 401 || request.method !== 'GET') return response;
+
+  const headers = new Headers(request.headers);
+  headers.set('Authorization', `Bearer ${await refreshToken()}`);
+  return fetch(request, { headers });
+}
+
+const user = await fetcher('/api/users/123', {
+  headers: { Authorization: `Bearer ${token}` },
+  fetch: authFetch,
+  schema: UserSchema
+});
+```
 
 ## Return Value
 
