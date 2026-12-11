@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { z } from 'zod';
 import { fetcher, defineError, ApiError, RequestFailedError, SchemaValidationError } from '../src';
+import type { FetchFunction } from '../src';
 
 const mockFetch = vi.mocked(fetch);
 
@@ -203,7 +204,7 @@ describe('fetcher', () => {
   });
 
   it('should send the request through a custom fetch instead of the global one', async () => {
-    const customFetch = vi.fn<typeof fetch>().mockResolvedValueOnce(
+    const customFetch = vi.fn<Parameters<FetchFunction>, ReturnType<FetchFunction>>().mockResolvedValueOnce(
       new Response(JSON.stringify({ id: '123' }), { status: 200 })
     );
 
@@ -222,7 +223,7 @@ describe('fetcher', () => {
 
   it('should map an error response from a custom fetch to its error class', async () => {
     const NotFoundError = defineError(404, z.object({ message: z.string() }), 'NotFoundError');
-    const customFetch = vi.fn<typeof fetch>().mockResolvedValueOnce(
+    const customFetch = vi.fn<Parameters<FetchFunction>, ReturnType<FetchFunction>>().mockResolvedValueOnce(
       new Response(JSON.stringify({ message: 'Missing' }), { status: 404 })
     );
 

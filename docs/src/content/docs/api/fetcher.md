@@ -62,7 +62,7 @@ All standard `fetch()` options are supported:
 - `timeout?: number` - Optional deadline in milliseconds. See [Request Timeout](#request-timeout).
 - `schema?: TResponse` - Response validation schema
 - `errors?: ApiErrorStatic<any>[]` - Custom error classes for error handling
-- `fetch?: typeof fetch` - Fetch implementation to send the request with. Defaults to the global `fetch`.
+- `fetch?: FetchFunction` - Fetch implementation to send the request with. Defaults to the global `fetch`.
 
 This example retries a GET once after a 401. It keeps the original request options and headers, including those supplied through a `Request` object.
 
