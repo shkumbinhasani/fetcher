@@ -2,6 +2,8 @@ import { StandardSchemaV1 } from "@standard-schema/spec";
 import { ApiErrorStatic } from "../errors/base";
 
 export interface FetcherRequestInit<TResponse extends StandardSchemaV1 | undefined = undefined> extends RequestInit {
+  /** Milliseconds to wait for the request, including body reads and schema validation. */
+  timeout?: number;
   schema?: TResponse;
   errors?: ApiErrorStatic<any>[];
 }

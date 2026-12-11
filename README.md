@@ -114,6 +114,24 @@ try {
 }
 ```
 
+## Timeouts
+
+Pass `timeout` in milliseconds to limit the whole call, including reading the response body and validating it against a schema:
+
+```typescript
+import { fetcher, RequestTimeoutError } from '@shkumbinhsn/fetcher';
+
+try {
+  await fetcher('/api/report', { timeout: 15_000 });
+} catch (error) {
+  if (error instanceof RequestTimeoutError) {
+    console.log(`No answer within ${error.timeout} ms`);
+  }
+}
+```
+
+`RequestTimeoutError` extends `RequestFailedError`. If your signal aborts first, the call throws a plain `RequestFailedError`. You can supply a signal in the options or through the input `Request`.
+
 ## With React Query
 
 ```typescript
@@ -170,6 +188,7 @@ function fetcher<TResponse extends StandardSchemaV1 | undefined = undefined>(
 ```
 
 The main fetch wrapper function that extends the standard `fetch` API with:
+- `timeout?: number` - Optional deadline in milliseconds. See [Timeouts](#timeouts).
 - `schema?: TResponse` - Optional response validation schema
 - `errors?: ApiErrorStatic<any>[]` - Optional custom error types
 
@@ -187,7 +206,7 @@ Create typed error classes for API responses.
 
 ### `FetcherRequestInit<T>`
 
-Extended `RequestInit` interface that includes `schema` and `errors` properties.
+Extended `RequestInit` interface that includes `schema`, `errors` and `timeout` properties.
 
 ## Supported Schema Libraries
 

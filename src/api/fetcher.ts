@@ -1,5 +1,5 @@
 import { StandardSchemaV1 } from "@standard-schema/spec";
-import { ApiError, ApiErrorStatic, RequestFailedError } from "../errors/base";
+import { ApiError, ApiErrorStatic, RequestFailedError, RequestTimeoutError } from "../errors/base";
 import { FetcherRequestInit, InferResponse } from "./types";
 import { validateSchema, SchemaValidationError } from "./validation";
 
@@ -7,6 +7,50 @@ import { validateSchema, SchemaValidationError } from "./validation";
  * Type-safe fetch wrapper with Standard Schema validation and error handling
  */
 export async function fetcher<TResponse extends StandardSchemaV1 | undefined = undefined>(
+  input: RequestInfo | URL,
+  init?: FetcherRequestInit<TResponse>
+): Promise<InferResponse<TResponse>> {
+  const { timeout, ...rest } = init || {};
+  if (timeout === undefined) return request(input, rest);
+
+  const caller = rest.signal === undefined && input !== null && typeof input === 'object' && 'signal' in input
+    ? input.signal
+    : rest.signal;
+  const callerAbortError = () => {
+    const reason = caller?.reason;
+    const message = reason instanceof Error ? reason.message : 'The operation was aborted.';
+    return new RequestFailedError(`Request failed: ${message}`);
+  };
+  if (caller?.aborted) throw callerAbortError();
+
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let onCallerAbort: (() => void) | undefined;
+  const interrupted = new Promise<never>((_, reject) => {
+    onCallerAbort = () => {
+      reject(callerAbortError());
+      controller.abort(caller?.reason);
+    };
+    caller?.addEventListener('abort', onCallerAbort, { once: true });
+    timer = setTimeout(() => {
+      reject(new RequestTimeoutError(timeout));
+      controller.abort();
+    }, timeout);
+  });
+
+  try {
+    // Aborting fetch cannot interrupt an asynchronous schema validator.
+    return await Promise.race([
+      interrupted,
+      request(input, { ...rest, signal: controller.signal }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+    if (onCallerAbort) caller?.removeEventListener('abort', onCallerAbort);
+  }
+}
+
+async function request<TResponse extends StandardSchemaV1 | undefined>(
   input: RequestInfo | URL,
   init?: FetcherRequestInit<TResponse>
 ): Promise<InferResponse<TResponse>> {
