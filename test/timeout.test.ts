@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fetcher, RequestFailedError, RequestTimeoutError } from '../src';
 
@@ -46,6 +48,21 @@ describe('timeout', () => {
     expect(await result).toBeInstanceOf(RequestTimeoutError);
   });
 
+  it('settles at the deadline even while schema validation is pending', async () => {
+    const validate = vi.fn(() => new Promise<never>(() => {}));
+    const schema = { '~standard': { version: 1, vendor: 'test', validate } } as const;
+    mockFetch.mockResolvedValueOnce(new Response('{}', { status: 200 }));
+    const onFailure = vi.fn();
+
+    void fetcher('/api/slow-validation', { timeout: 500, schema }).catch(onFailure);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(validate).toHaveBeenCalledOnce();
+
+    await vi.advanceTimersByTimeAsync(500);
+    expect(onFailure).toHaveBeenCalledWith(expect.any(RequestTimeoutError));
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('returns the response and clears the timer when it arrives in time', async () => {
     mockFetch.mockResolvedValueOnce(new Response(JSON.stringify({ ok: 1 }), { status: 200 }));
 
@@ -76,16 +93,46 @@ describe('timeout', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('preserves the cancellation signal on an input Request', async () => {
+    mockFetch.mockImplementationOnce((_, init) => untilAborted(init?.signal));
+    const controller = new AbortController();
+    const input = new Request('https://example.test/api/slow', { signal: controller.signal });
+    const onFailure = vi.fn();
+
+    void fetcher(input, { timeout: 1000 }).catch(onFailure);
+    controller.abort();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(mockFetch.mock.lastCall?.[1]?.signal?.aborted).toBe(true);
+    expect(onFailure).toHaveBeenCalledWith(expect.any(RequestFailedError));
+    expect(onFailure.mock.lastCall?.[0]).not.toBeInstanceOf(RequestTimeoutError);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('lets init.signal override the cancellation signal on an input Request', async () => {
+    mockFetch.mockImplementationOnce((_, init) => untilAborted(init?.signal));
+    const original = new AbortController();
+    const override = new AbortController();
+    const input = new Request('https://example.test/api/slow', { signal: original.signal });
+
+    const result = fetcher(input, { timeout: 1000, signal: override.signal }).catch((error) => error);
+    original.abort();
+    expect(mockFetch.mock.lastCall?.[1]?.signal?.aborted).toBe(false);
+
+    override.abort();
+    expect(await result).toBeInstanceOf(RequestFailedError);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('aborts at once when the caller signal is already aborted', async () => {
-    mockFetch.mockImplementationOnce((_, init) =>
-      init?.signal?.aborted ? Promise.reject(new DOMException('aborted', 'AbortError')) : untilAborted(init?.signal)
-    );
     const controller = new AbortController();
     controller.abort();
 
     const error = await fetcher('/api/slow', { timeout: 1000, signal: controller.signal }).catch((e) => e);
 
+    expect(error).toBeInstanceOf(RequestFailedError);
     expect(error).not.toBeInstanceOf(RequestTimeoutError);
+    expect(mockFetch).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
   });
 });

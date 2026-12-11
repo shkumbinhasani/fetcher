@@ -59,9 +59,9 @@ All standard `fetch()` options are supported:
 
 #### Extended Properties
 
+- `timeout?: number` - Optional deadline in milliseconds. See [Request Timeout](#request-timeout).
 - `schema?: TResponse` - Response validation schema
 - `errors?: ApiErrorStatic<any>[]` - Custom error classes for error handling
-- `timeout?: number` - Milliseconds to wait for the whole request, body included. When it passes, the request is aborted and `RequestTimeoutError` (a `RequestFailedError`) is thrown. A `signal` you pass still aborts the request as usual.
 
 ## Return Value
 
@@ -157,21 +157,22 @@ const user = await fetcher('/api/users/me', {
 
 ### Request Timeout
 
+Set `timeout` in milliseconds to limit the whole call, including reading the body and running schema validation. At the deadline, the fetch is aborted and the call throws `RequestTimeoutError`. Caller cancellation still works through `init.signal` or the input `Request`'s signal.
+
 ```typescript
-const controller = new AbortController();
-const timeoutId = setTimeout(() => controller.abort(), 5000);
+import { fetcher, RequestTimeoutError } from '@shkumbinhsn/fetcher';
 
 try {
   const data = await fetcher('/api/slow-endpoint', {
-    signal: controller.signal,
+    timeout: 5000,
     schema: DataSchema
   });
 } catch (error) {
-  if (error.name === 'AbortError') {
-    console.log('Request timed out');
+  if (error instanceof RequestTimeoutError) {
+    console.log(`Request timed out after ${error.timeout} ms`);
+  } else {
+    throw error;
   }
-} finally {
-  clearTimeout(timeoutId);
 }
 ```
 

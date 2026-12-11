@@ -13,24 +13,50 @@ export async function fetcher<TResponse extends StandardSchemaV1 | undefined = u
   const { timeout, ...rest } = init || {};
   if (timeout === undefined) return request(input, rest);
 
-  const deadline = withDeadline(timeout, rest.signal);
+  const caller = rest.signal === undefined && input !== null && typeof input === 'object' && 'signal' in input
+    ? input.signal
+    : rest.signal;
+  const callerAbortError = () => {
+    const reason = caller?.reason;
+    const message = reason instanceof Error ? reason.message : 'The operation was aborted.';
+    return new RequestFailedError(`Request failed: ${message}`);
+  };
+  if (caller?.aborted) throw callerAbortError();
+
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let onCallerAbort: (() => void) | undefined;
+  const interrupted = new Promise<never>((_, reject) => {
+    onCallerAbort = () => {
+      reject(callerAbortError());
+      controller.abort(caller?.reason);
+    };
+    caller?.addEventListener('abort', onCallerAbort, { once: true });
+    timer = setTimeout(() => {
+      reject(new RequestTimeoutError(timeout));
+      controller.abort();
+    }, timeout);
+  });
+
   try {
-    return await request(input, { ...rest, signal: deadline.signal });
-  } catch (error) {
-    if (deadline.timedOut()) throw new RequestTimeoutError(timeout);
-    throw error;
+    // Aborting fetch cannot interrupt an asynchronous schema validator.
+    return await Promise.race([
+      interrupted,
+      request(input, { ...rest, signal: controller.signal }),
+    ]);
   } finally {
-    deadline.clear();
+    clearTimeout(timer);
+    if (onCallerAbort) caller?.removeEventListener('abort', onCallerAbort);
   }
 }
 
 async function request<TResponse extends StandardSchemaV1 | undefined>(
   input: RequestInfo | URL,
-  init: FetcherRequestInit<TResponse>
+  init?: FetcherRequestInit<TResponse>
 ): Promise<InferResponse<TResponse>> {
   try {
     // Extract our custom properties
-    const { schema, errors, ...requestInit } = init;
+    const { schema, errors, ...requestInit } = init || {};
     
     // Make request
     const response = await fetch(input, requestInit);
@@ -149,29 +175,4 @@ async function parseResponse<T extends StandardSchemaV1 | undefined>(
     }
     throw error;
   }
-}
-
-/**
- * An AbortSignal that aborts after `timeout` ms or when `caller` aborts,
- * whichever comes first. Built by hand because AbortSignal.any is missing
- * from Safari before 17.4 and from React Native.
- */
-function withDeadline(timeout: number, caller?: AbortSignal | null) {
-  const controller = new AbortController();
-  let timedOut = false;
-  const onCallerAbort = () => controller.abort(caller?.reason);
-  if (caller?.aborted) onCallerAbort();
-  else caller?.addEventListener('abort', onCallerAbort, { once: true });
-  const timer = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, timeout);
-  return {
-    signal: controller.signal,
-    timedOut: () => timedOut,
-    clear: () => {
-      clearTimeout(timer);
-      caller?.removeEventListener('abort', onCallerAbort);
-    },
-  };
 }

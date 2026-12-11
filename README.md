@@ -116,7 +116,7 @@ try {
 
 ## Timeouts
 
-`fetch` waits forever by default. Pass `timeout` to give up after a set time:
+Pass `timeout` in milliseconds to limit the whole call, including reading the response body and validating it against a schema:
 
 ```typescript
 import { fetcher, RequestTimeoutError } from '@shkumbinhsn/fetcher';
@@ -130,7 +130,7 @@ try {
 }
 ```
 
-`RequestTimeoutError` extends `RequestFailedError`, so code that already handles failed requests keeps working. Aborting your own `signal` still throws `RequestFailedError`, never `RequestTimeoutError`, so you can tell the two apart.
+`RequestTimeoutError` extends `RequestFailedError`. If your signal aborts first, the call throws a plain `RequestFailedError`. You can supply a signal in the options or through the input `Request`.
 
 ## With React Query
 
@@ -188,9 +188,9 @@ function fetcher<TResponse extends StandardSchemaV1 | undefined = undefined>(
 ```
 
 The main fetch wrapper function that extends the standard `fetch` API with:
+- `timeout?: number` - Optional deadline in milliseconds. See [Timeouts](#timeouts).
 - `schema?: TResponse` - Optional response validation schema
 - `errors?: ApiErrorStatic<any>[]` - Optional custom error types
-- `timeout?: number` - Optional limit in milliseconds for the whole request, body included. When it passes, the request is aborted and `RequestTimeoutError` is thrown. Your own `signal` still works alongside it.
 
 ### `defineError(statusCode, schema, name?)`
 
