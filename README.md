@@ -172,6 +172,7 @@ function fetcher<TResponse extends StandardSchemaV1 | undefined = undefined>(
 The main fetch wrapper function that extends the standard `fetch` API with:
 - `schema?: TResponse` - Optional response validation schema
 - `errors?: ApiErrorStatic<any>[]` - Optional custom error types
+- `fetch?: typeof fetch` - Optional fetch implementation to send the request with (defaults to the global `fetch`)
 
 ### `defineError(statusCode, schema, name?)`
 

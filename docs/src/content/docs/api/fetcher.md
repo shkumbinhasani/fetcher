@@ -61,6 +61,24 @@ All standard `fetch()` options are supported:
 
 - `schema?: TResponse` - Response validation schema
 - `errors?: ApiErrorStatic<any>[]` - Custom error classes for error handling
+- `fetch?: typeof fetch` - Fetch implementation to send the request with. Defaults to the global `fetch`. Use it to add behaviour around the request, such as retrying a 401 with a refreshed token:
+
+```typescript
+async function authFetch(input: RequestInfo | URL, init?: RequestInit) {
+  const response = await fetch(input, init);
+  if (response.status !== 401) return response;
+
+  const headers = new Headers(init?.headers);
+  headers.set('Authorization', `Bearer ${await refreshToken()}`);
+  return fetch(input, { ...init, headers });
+}
+
+const user = await fetcher('/api/users/123', {
+  headers: { Authorization: `Bearer ${token}` },
+  fetch: authFetch,
+  schema: UserSchema
+});
+```
 
 ## Return Value
 

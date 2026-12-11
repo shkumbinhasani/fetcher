@@ -18,6 +18,7 @@ interface FetcherRequestInit<TResponse extends StandardSchemaV1 | undefined = un
   extends RequestInit {
   schema?: TResponse;
   errors?: ApiErrorStatic<any>[];
+  fetch?: typeof fetch;
 }
 ```
 
@@ -25,6 +26,7 @@ interface FetcherRequestInit<TResponse extends StandardSchemaV1 | undefined = un
 - Includes all standard `RequestInit` properties (`method`, `headers`, `body`, etc.)
 - `schema?: TResponse` - Optional response validation schema
 - `errors?: ApiErrorStatic<any>[]` - Optional array of custom error classes
+- `fetch?: typeof fetch` - Optional fetch implementation to send the request with (defaults to the global `fetch`)
 
 **Example:**
 ```typescript

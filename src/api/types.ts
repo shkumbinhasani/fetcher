@@ -4,6 +4,7 @@ import { ApiErrorStatic } from "../errors/base";
 export interface FetcherRequestInit<TResponse extends StandardSchemaV1 | undefined = undefined> extends RequestInit {
   schema?: TResponse;
   errors?: ApiErrorStatic<any>[];
+  fetch?: typeof fetch;
 }
 
 export type InferResponse<T extends StandardSchemaV1 | undefined> = 

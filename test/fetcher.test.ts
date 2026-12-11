@@ -202,6 +202,35 @@ describe('fetcher', () => {
     expect('errors' in (init || {})).toBe(false);
   });
 
+  it('should send the request through a custom fetch instead of the global one', async () => {
+    const customFetch = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response(JSON.stringify({ id: '123' }), { status: 200 })
+    );
+
+    const result = await fetcher('/api/users/123', {
+      headers: { Authorization: 'Bearer token' },
+      fetch: customFetch
+    });
+
+    expect(result).toEqual({ id: '123' });
+    expect(mockFetch).not.toHaveBeenCalled();
+    const [url, init] = customFetch.mock.calls[0];
+    expect(url).toBe('/api/users/123');
+    expect(init?.headers).toEqual({ Authorization: 'Bearer token' });
+    expect('fetch' in (init || {})).toBe(false);
+  });
+
+  it('should map an error response from a custom fetch to its error class', async () => {
+    const NotFoundError = defineError(404, z.object({ message: z.string() }), 'NotFoundError');
+    const customFetch = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response(JSON.stringify({ message: 'Missing' }), { status: 404 })
+    );
+
+    await expect(
+      fetcher('/api/users/123', { fetch: customFetch, errors: [NotFoundError] })
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
   it('should handle 204 No Content response', async () => {
     mockFetch.mockResolvedValueOnce(
       new Response(null, { status: 204 })
